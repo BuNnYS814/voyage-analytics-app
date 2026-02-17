@@ -1,38 +1,54 @@
 import streamlit as st
 
 from auth import get_current_user
+from hotels import get_hotels_for_place, load_hotels
 from utils import format_currency
 
 
-st.title("🤖 AI Travel Recommendations")
+st.title("🏨 Hotel Recommendations")
 st.markdown(
     """
-    This page simulates how AI-driven travel recommendations could look
-    on top of your pricing model. You can later plug this into a real
-    recommendation engine or LLM-based service.
+    Discover hotel options that match your destination and budget.
+    Recommendations are powered by the same dataset used to train your model.
     """
 )
 
 user = get_current_user()
 
-with st.expander("User context", expanded=True):
-    st.write(
-        f"Generating mock recommendations for user `{user}` based on recent searches and price sensitivity."
-    )
+with st.expander("Context", expanded=True):
+    if "last_trip" in st.session_state:
+        trip = st.session_state["last_trip"]
+        st.write(
+            f"Using your last searched trip: **{trip['origin']} → {trip['destination']}** "
+            f"on `{trip['date']}`."
+        )
+        default_place = trip["destination"]
+    else:
+        st.write(
+            "No recent trip found in this session. Select a destination below to see hotels."
+        )
+        hotels_df = load_hotels()
+        default_place = sorted(hotels_df["place"].unique())[0]
 
-col1, col2, col3 = st.columns(3)
+hotels_df = load_hotels()
 
-sample_recos = [
-    ("Weekend Getaway", "Recife (PE) → Florianopolis (SC)", 1.8, 700.0),
-    ("Business Hop", "Mumbai → Bangalore", 2.0, 150.0),
-    ("Budget Escape", "Delhi → Goa", 3.5, 120.0),
-]
+places = sorted(hotels_df["place"].unique())
+selected_place = st.selectbox("Destination city", places, index=places.index(default_place))
+max_budget = st.slider("Max total stay price (USD)", 100.0, 2000.0, 800.0, step=50.0)
 
-for (title, route, duration, price), col in zip(sample_recos, (col1, col2, col3)):
-    with col:
-        st.subheader(title)
-        st.caption(route)
-        st.write(f"Duration: {duration} hours")
-        st.write(f"From: {format_currency(price)}")
-        st.button(f"Save {title}", key=f"save_{title}")
+results = get_hotels_for_place(selected_place, max_total=max_budget, top_n=6)
+
+if results.empty:
+    st.warning("No hotels found for this destination and budget. Try increasing the budget.")
+else:
+    st.markdown("### Recommended hotels")
+    cols = st.columns(3)
+    for (_, row), col in zip(results.iterrows(), cols * ((len(results) // 3) + 1)):
+        with col:
+            st.subheader(row["name"])
+            st.caption(row["place"])
+            st.write(f"⭐ Nights: **{int(row['days'])}**")
+            st.write(f"Nightly rate: {format_currency(float(row['price']))}")
+            st.write(f"Total: {format_currency(float(row['total']))}")
+            st.button("Save hotel", key=f"hotel_{row.name}")
 

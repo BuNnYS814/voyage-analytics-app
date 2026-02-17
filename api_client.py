@@ -4,9 +4,9 @@ from typing import Any, Dict
 import requests
 
 
-# Replace this with your actual Render backend URL, e.g.:
-# https://voyage-analytics-api.onrender.com
-BASE_URL = os.getenv("VOYAGE_API_URL", "https://YOUR_RENDER_URL.onrender.com")
+# Live Render backend URL
+# You can override this in prod with the VOYAGE_API_URL env var if needed.
+BASE_URL = os.getenv("VOYAGE_API_URL", "https://voyage-analytics-api-c1av.onrender.com")
 
 
 def _url(path: str) -> str:
